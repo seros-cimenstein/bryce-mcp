@@ -1,18 +1,57 @@
+<div align="center">
+
+<img src="docs/logo.svg" width="84" alt="bryce-mcp ring logo">
+
 # bryce-mcp
 
-A **Y2K-look scene generator** built on **MetaCreations Bryce 3D 3.0** alone: chrome orbs, glass bubbles, neon grids
-and gradient skies, rendered by Bryce's own late-90s renderer under Wine on Linux. It is built around Bryce 3.0's native
-`.br3` scene format. Other Bryce versions (4, 5, 6, 7) are not supported.
+**Build editable Bryce 3D 3.0 scenes from JSON and render them with Bryce.**
 
-Bryce has no scripting API and an undocumented `.br3` format, so this server works in three layers:
+This MCP server runs MetaCreations Bryce 3D 3.0 under Wine on Linux. Give it a scene spec or pick
+a Y2K theme for chrome orbs, glass bubbles, neon grids and gradient skies from Bryce’s own late-90s renderer.
+
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab?logo=python&logoColor=white) ![MCP](https://img.shields.io/badge/protocol-MCP-525b72) ![Bryce on Wine](https://img.shields.io/badge/Bryce%203.0-Wine-722f37) ![License](https://img.shields.io/badge/license-MIT-7c9cff)
+
+<img src="docs/y2k-themes.png" width="820" alt="Four Bryce renders: chrome checkerboard, neon sunset, glass bubbles over a lagoon and a ring above a neon grid">
+<br>
+<sub>Example scene renders from Bryce 3.0. Clockwise from top left: Chrome, Sunset, Cyber, Bubble.</sub>
+
+</div>
+
+---
+
+## Why
+
+Bryce has no scripting API and its native `.br3` format was undocumented. The server writes that
+format directly so you can rebuild a scene without replaying menu clicks. It supports **Bryce 3D 3.0 only**,
+not Bryce 4, 5, 6 or 7.
+
+## What you get
 
 | Layer | Needs Bryce? | What it does |
 |---|---|---|
 | **Assets** | no | Procedural terrains (heightmap PNG + colour texture + textured OBJ), boulders, tileable textures, arbitrary OBJ geometry, previews the model can see |
 | **GUI** | yes | Runs Bryce under Wine on a private X display, takes screenshots, clicks, types, presses keys, and replays recorded macros (import object, open scene, render) |
-| **Scenes** | to render | `y2k_generate` composes seeded Y2K scenes; `scene_build` writes any `.br3` scene directly from JSON; both render it in Bryce |
+| **Scenes** | to render | `y2k_generate` composes seeded Y2K scenes; `scene_build` turns JSON into a native `.br3` file; both can render in Bryce |
 
-## Install
+## How it works
+
+```mermaid
+flowchart LR
+  you(("You<br/>theme or spec<br/>choose a scene"))
+  mcp(("MCP server<br/>theme or JSON<br/>takes the request"))
+  you -->|"scene request"| mcp
+  mcp -.->|"editable BR3"| you
+  build(("Scene builder<br/>assets and prototypes<br/>writes BR3"))
+  mcp -->|"JSON spec"| build
+  bryce(("Bryce 3.0<br/>Wine display<br/>renders the scene"))
+  build -->|"native scene file"| bryce
+  bryce -.->|"rendered PNG"| mcp
+```
+
+## Quick start
+
+You need Linux, Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Assets and offline
+`.br3` builds don't need Bryce. To render, install Bryce 3D 3.0 and the system tools listed below.
 
 ```sh
 cd ~/bryce-mcp
@@ -46,7 +85,10 @@ installer runs on the private display and the agent clicks through it with `wind
 confirms the executable is found (auto-detected as `Bryce 3D.exe` under `drive_c/Bryce 3D` or `drive_c/Program Files*`;
 override with `bryce_configure(exe=...)`).
 
-## Tools
+Once Bryce is installed, ask your MCP client to call `y2k_generate(theme="chrome", seed=1)`, or pass
+the JSON from an [example spec](examples/) to `scene_build`. Save any open work first: rendering restarts Bryce.
+
+## Tool reference
 
 **Assets** (written to `~/BryceAssets`, override with `BRYCE_ASSETS` or `bryce_configure(assets=...)`):
 
@@ -70,6 +112,9 @@ override with `bryce_configure(exe=...)`).
 | `bryce_open_scene` | Restart Bryce with a scene file on its command line (unsaved work is lost) |
 | `bryce_import_object`, `bryce_render` | Macro shortcuts |
 
+<details>
+<summary>Recording File menu macros</summary>
+
 Built-in macros use Bryce 3.0's shortcuts: Ctrl+R render, Ctrl+Alt+R clear and render, Ctrl+O open, Ctrl+S save,
 Ctrl+N new. **File > Save As and File > Import Object have no shortcut**, so the agent records them once from screenshots:
 
@@ -85,6 +130,8 @@ Bryce 3.0 hides its menu until the pointer reaches the top edge. Record a `{"mov
 before clicking File. Its Open and Import Object dialogs are untitled, so use `{"wait_window":"open|^$","new":true}`.
 For a `save_scene_as` macro, select the existing filename with `{"key":"Home shift+End"}` before typing the new path.
 
+</details>
+
 ## Y2K generator (`y2k_generate`)
 
 `y2k_generate(theme, seed)` builds a complete scene, renders it and returns the picture. The seed changes palette,
@@ -98,7 +145,7 @@ layout and object counts; the same theme and seed always give the same scene. It
 | `bubble` | Glass bubbles over a lagoon with rounded green hills and a bright cloudy sky |
 | `cyber` | Chrome shape inside a tilted ring above a neon grid floor in a dark fogged void |
 
-![chrome, sunset, bubble and cyber themes](docs/y2k-themes.png)
+The four example renders at the top show these themes.
 
 Material notes for Bryce 3.0: chrome is a dark colour with full reflection. Transparency adds the object's colour on
 top of what shows through, so glass needs a dark tint; a bright colour turns it milky white.
@@ -109,6 +156,8 @@ top of what shows through, so glass needs a dark tint; a bright colour turns it 
 restarts Bryce with that file, renders it, waits until the image stops changing, saves the render as
 `~/BryceAssets/<name>_render.png` and returns it. The file is `~/BryceAssets/<name>.br3`, a normal scene you can open,
 edit and save in Bryce.
+
+Use `render=False` to write the file without opening Bryce.
 
 ```json
 {
@@ -135,9 +184,19 @@ Bryce's Custom Sky mode.
 
 Each object is cloned from a prototype in `src/bryce_mcp/br3/templates/prototypes.br3`, a scene saved by Bryce 3.0.
 The `.br3` format is reverse-engineered and documented in [`docs/br3-format.md`](docs/br3-format.md). The same
-builder runs offline as `python -m bryce_mcp.br3.build spec.json out.br3`. Example specs are in `examples/`:
-`island.json` uses `terrain_generate(name="isle", kind="island", seed=7)`, and `mesh.json` uses
-`~/BryceAssets/boulder_a.obj`, made with `rock_generate(name="boulder_a")`.
+builder runs offline as `python -m bryce_mcp.br3.build spec.json out.br3`. Example specs are in [`examples/`](examples/):
+[`island.json`](examples/island.json) uses `terrain_generate(name="isle", kind="island", seed=7)`, and
+[`mesh.json`](examples/mesh.json) uses `~/BryceAssets/boulder_a.obj`, made with `rock_generate(name="boulder_a")`.
+
+## Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| `BRYCE_ASSETS` / `bryce_configure(assets=...)` | `~/BryceAssets` | Asset directory, also used for scene output and relative asset paths. |
+| `BRYCE_EXE` / `bryce_configure(exe=...)` | Auto-detected | Points to the Bryce 3.0 executable. |
+| `WINEPREFIX` / `bryce_configure(wineprefix=...)` | `~/.wine` | Selects the Wine prefix. |
+| `bryce_configure(display_mode=..., screen=...)` | `xvfb`, `1600x1000` | Selects the private display mode and size. |
+| `BRYCE_DISPLAY` | Unset | Uses an existing X display instead of starting one. |
 
 ## Why a private X display
 
@@ -162,7 +221,21 @@ display first and replays the first finger as the left mouse button. Extra finge
 `WINEPREFIX=~/.wine`, `BRYCE_DISPLAY=:91`. Set `BRYCE_SIZE=WxH` to choose another scale. The bridge is compiled
 on first run and needs the Xlib, XInput 2.2 and XTest headers.
 
-## Files
+## Project layout
+
+| Path | What it contains |
+|---|---|
+| [`src/bryce_mcp/server.py`](src/bryce_mcp/server.py) | MCP tools for assets, scenes and Bryce controls. |
+| [`src/bryce_mcp/br3/`](src/bryce_mcp/br3/) | Builder, reader and writer for native `.br3` files. |
+| [`examples/`](examples/) | Scene specs and scripts. |
+| [`docs/br3-format.md`](docs/br3-format.md) | Notes on the reverse-engineered format. |
+| [`touch/`](touch/) | Wayland touchscreen launcher and touch bridge. |
+
+Runtime files:
 
 - Config and recorded macros: `~/.config/bryce-mcp/config.json`
 - Wine and display logs: `~/.cache/bryce-mcp/`
+
+## License
+
+[MIT](LICENSE)
