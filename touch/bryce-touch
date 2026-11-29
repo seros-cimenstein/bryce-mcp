@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Bryce 3D for touchscreens on Wayland: one fullscreen Xwayland at half the
+# panel resolution (every control drawn 2x), plus touch-bridge so a finger acts
+# as the left mouse button. Env: WINEPREFIX (default ~/.wine), BRYCE_DISPLAY
+# (default :91), BRYCE_SIZE (default: half of the first Wayland output).
+set -euo pipefail
+
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+display=${BRYCE_DISPLAY:-:91}
+prefix=${WINEPREFIX:-$HOME/.wine}
+exe="$prefix/drive_c/Bryce 3D/Bryce 3D.exe"
+[[ -f $exe ]] || { echo "bryce-touch: $exe not found" >&2; exit 1; }
+
+if [[ ! -x $here/touch-bridge || $here/touch-bridge.c -nt $here/touch-bridge ]]; then
+    cc -O2 -o "$here/touch-bridge" "$here/touch-bridge.c" -lXi -lXtst -lX11 -lm
+fi
+
+size=${BRYCE_SIZE:-}
+if [[ -z $size ]] && command -v swaymsg >/dev/null; then
+    size=$(swaymsg -t get_outputs -r | jq -r 'first(.[] | select(.active)) | "\(.rect.width / 2 | floor)x\(.rect.height / 2 | floor)"')
+fi
+size=${size:-960x540}
+
+pids=()
+trap 'kill "${pids[@]}" 2>/dev/null; wait' EXIT INT TERM
+
+Xwayland "$display" -fullscreen -geometry "$size" -force-xrandr-emulation -nolisten tcp &
+pids+=($!)
+for _ in $(seq 50); do
+    DISPLAY=$display xdpyinfo >/dev/null 2>&1 && break
+    sleep 0.1
+done
+
+DISPLAY=$display "$here/touch-bridge" &
+pids+=($!)
+
+cd "$(dirname "$exe")"
+env -u WAYLAND_DISPLAY DISPLAY="$display" WINEPREFIX="$prefix" WINEDEBUG=-all wine "./$(basename "$exe")"

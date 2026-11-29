@@ -1,0 +1,9 @@
+{
+  "sky": {"base_rgb": [0.26, 0.37, 0.52], "horizon_rgb": [0.72, 0.78, 0.84], "haze": 0.12, "sun": {"direction": [-0.45, 0.79, -0.35]}},
+  "camera": {"position": [78, 44, -104], "look_at": [0, 13, 0], "fov_deg": 42},
+  "objects": [
+    {"type": "ground", "name": "Slate ground", "color": [0.31, 0.35, 0.38]},
+    {"type": "mesh", "name": "Boulder OBJ", "obj": "~/BryceAssets/boulder_a.obj", "position": [0, 0.05, 0], "size": [44, 31, 39], "color": [0.58, 0.45, 0.34]},
+    {"type": "clouds", "name": "Storm layer", "position": [0, 60, 0]}
+  ]
+}

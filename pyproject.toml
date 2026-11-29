@@ -1,0 +1,20 @@
+[project]
+name = "bryce-mcp"
+version = "0.1.0"
+description = "MCP server for Bryce 3D 3.0: native .br3 scene builder, procedural assets, Wine GUI control"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.3,<3",
+    "numpy>=1.26",
+    "pillow>=10",
+]
+
+[project.scripts]
+bryce-mcp = "bryce_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bryce_mcp"]
