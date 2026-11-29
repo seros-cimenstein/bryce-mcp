@@ -1,7 +1,8 @@
 # bryce-mcp
 
-MCP server for **MetaCreations Bryce 3D 3.0** under Wine on Linux, built around its native `.br3` scene format.
-Other Bryce versions (4, 5, 6, 7) are not supported.
+A **Y2K-look scene generator** built on **MetaCreations Bryce 3D 3.0** alone: chrome orbs, glass bubbles, neon grids
+and gradient skies, rendered by Bryce's own late-90s renderer under Wine on Linux. It is built around Bryce 3.0's native
+`.br3` scene format. Other Bryce versions (4, 5, 6, 7) are not supported.
 
 Bryce has no scripting API and an undocumented `.br3` format, so this server works in three layers:
 
@@ -9,7 +10,7 @@ Bryce has no scripting API and an undocumented `.br3` format, so this server wor
 |---|---|---|
 | **Assets** | no | Procedural terrains (heightmap PNG + colour texture + textured OBJ), boulders, tileable textures, arbitrary OBJ geometry, previews the model can see |
 | **GUI** | yes | Runs Bryce under Wine on a private X display, takes screenshots, clicks, types, presses keys, and replays recorded macros (import object, open scene, render) |
-| **Scenes** | to render | `scene_build` writes `.br3` files directly from JSON, then renders them in Bryce |
+| **Scenes** | to render | `y2k_generate` composes seeded Y2K scenes; `scene_build` writes any `.br3` scene directly from JSON; both render it in Bryce |
 
 ## Install
 
@@ -83,6 +84,24 @@ instead of opening it.
 Bryce 3.0 hides its menu until the pointer reaches the top edge. Record a `{"move":[100,0],"pause":0.6}` step
 before clicking File. Its Open and Import Object dialogs are untitled, so use `{"wait_window":"open|^$","new":true}`.
 For a `save_scene_as` macro, select the existing filename with `{"key":"Home shift+End"}` before typing the new path.
+
+## Y2K generator (`y2k_generate`)
+
+`y2k_generate(theme, seed)` builds a complete scene, renders it and returns the picture. The seed changes palette,
+layout and object counts; the same theme and seed always give the same scene. It writes `<name>.json` (the spec),
+`<name>.br3` and `<name>_render.png` to `~/BryceAssets`; edit the JSON and pass it to `scene_build` to adjust a scene.
+
+| Theme | Scene |
+|---|---|
+| `chrome` | Mirror orbs or a chrome ring on a checkerboard under a gradient sky |
+| `sunset` | Chrome ring around a neon orb over a purple sea, glossy pyramids, low sun and coloured haze |
+| `bubble` | Glass bubbles over a lagoon with rounded green hills and a bright cloudy sky |
+| `cyber` | Chrome shape inside a tilted ring above a neon grid floor in a dark fogged void |
+
+![chrome, sunset, bubble and cyber themes](docs/y2k-themes.png)
+
+Material notes for Bryce 3.0: chrome is a dark colour with full reflection. Transparency adds the object's colour on
+top of what shows through, so glass needs a dark tint; a bright colour turns it milky white.
 
 ## Code in, scene out (`scene_build`)
 

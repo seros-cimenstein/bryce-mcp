@@ -1,7 +1,8 @@
-"""Bryce 3D 3.0 MCP server.
+"""Bryce 3D 3.0 MCP server: a Y2K-look scene generator built on Bryce 3D alone.
 
-Two layers:
+Layers:
   * Asset tools (no Bryce needed): heightmaps for the Terrain Editor, textured OBJ meshes, rocks, tileable textures.
+  * Scenes: scene_build writes .br3 files from JSON; y2k_generate composes seeded Y2K scenes for it.
   * Bryce tools: launch Bryce under Wine, screenshot it, click/type/press keys, run saved macros (import, render, ...).
 """
 
@@ -21,7 +22,7 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from PIL import Image as PILImage
 
-from . import gui, mesh, terrain, texture
+from . import gui, mesh, terrain, texture, y2k
 
 
 class _Server(MCPServer):
@@ -47,9 +48,11 @@ class _Server(MCPServer):
 mcp = _Server(
     "bryce",
     instructions=(
-        "Default to scene_build: it writes a native Bryce 3.0 .br3 scene from a JSON spec, opens it in Bryce "
-        "and renders it, with no GUI clicking. Generate assets with the asset tools first (terrain_generate "
-        "heightmaps, rock_generate/mesh_write OBJs) and reference them in the spec. Use the GUI-driving bryce_* "
+        "For a Y2K look (chrome, glass bubbles, neon grids, gradient skies), start with y2k_generate, then tweak "
+        "its saved spec with scene_build. Otherwise default to scene_build: it writes a native Bryce 3.0 .br3 "
+        "scene from a JSON spec, opens it in Bryce and renders it, with no GUI clicking. Generate assets with the "
+        "asset tools first (terrain_generate heightmaps, rock_generate/mesh_write OBJs) and reference them in the "
+        "spec. Use the GUI-driving bryce_* "
         "tools (click, key, type, macros, import_object) only for something scene_build cannot express, and "
         "say so first. Bryce runs on a private X display, so clicks never touch the user's desktop; take "
         "bryce_screenshot before clicking: coordinates are pixels in that screenshot, relative to the window."
@@ -563,6 +566,26 @@ def scene_build(spec: dict, name: str = "scene", render: bool = True, render_tim
     buf = io.BytesIO()
     img.save(buf, "PNG")
     return [*lines, Image(data=buf.getvalue(), format="png")]
+
+
+@mcp.tool()
+def y2k_generate(theme: Literal["chrome", "sunset", "bubble", "cyber"] = "chrome", seed: int = 1, name: str = "",
+                 render: bool = True, render_timeout: float = 180.0) -> list:
+    """Generate a Y2K-look Bryce 3.0 scene and render it (through scene_build).
+
+    Themes:
+      chrome  mirror orbs or a chrome ring on a checkerboard under a gradient sky
+      sunset  chrome ring around a neon orb over a purple sea, glossy pyramids, low sun and coloured haze
+      bubble  glass bubbles over a lagoon with green hills and a bright cloudy sky
+      cyber   chrome shape inside a tilted ring above a neon grid floor in a dark fogged void
+    seed varies palette, layout and object counts; the same theme and seed give the same scene.
+    Writes <name>.json (the spec, to tweak and rebuild with scene_build), <name>.br3 and <name>_render.png in the
+    asset folder. name defaults to y2k_<theme>_<seed>."""
+    spec = y2k.spec(theme, seed)
+    name = name or f"y2k_{theme}_{seed}"
+    spec_path = asset_dir() / f"{_slug(name)}.json"
+    spec_path.write_text(json.dumps(spec))
+    return [f"spec saved to {spec_path}", *scene_build(spec, name, render, render_timeout)]
 
 
 def main() -> None:
